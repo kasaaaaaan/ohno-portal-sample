@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使い方ガイド｜大野芸術祭2027 運営</title>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+/* 使い方ガイド：運営ページと同じ色と文字。「やりたいこと → どこで → 押すもの」の表を中心に */
+.doc{max-width:860px}
+.doc h2{font-size:19px;margin:34px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+.doc h2:first-of-type{border-top:0}
+.doc p{margin:6px 0 10px}
+.lead{font-size:17px}
+.go{display:inline-flex;align-items:center;text-decoration:none}
+table.how{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
+.how th,.how td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+.how th{font-size:13px;color:var(--sub);font-weight:400}
+.how td:first-child{font-weight:700;width:30%}
+.k{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:0 8px;background:var(--soft);font-size:14px;white-space:nowrap}
+.marks{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:15px}
+.legend{margin:8px 0}
+.toc{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;margin:12px 0 0}
+.toc a{color:var(--sea)}
+@media(max-width:600px){.how thead{display:none}.how tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.how td{border:0;padding:2px 0;width:auto!important}}
+</style>
+</head>
+<body>
+<header class="head"><div class="wrap"><h1>大野芸術祭2027 運営｜使い方ガイド</h1><a class="btn sm go" href="./" style="color:#fff;border-color:#ffffff55;background:none">運営ページを開く</a></div></header>
+<main><div class="wrap doc">
+
+<p class="lead">運営ページは、芸術祭の準備の全体を見て、自分の分を進めるためのページです。押すのはボタンだけで、説明を書く場面はほとんどありません。</p>
+<nav class="toc"><a href="#start">はじめに</a><a href="#see">見る</a><a href="#do">よくやること</a><a href="#decide">相談して決める</a><a href="#chat">チャット</a><a href="#admin">事務局がやること</a></nav>
+
+<h2 id="start">はじめに</h2>
+<p>右上の <span class="k">見ている人</span> で自分を選びます（本番ではGoogleでログインすると自動で自分になります）。</p>
+<p>このサンプルで押した内容は、見ている人のブラウザにだけ残ります。ほかの人には届かないので、自由に押して試してください。元に戻すときは <span class="k">最初の状態に戻す</span>。</p>
+
+<h2 id="see">見る</h2>
+<table class="how"><thead><tr><th>タブ</th><th>見えるもの</th></tr></thead><tbody>
+<tr><td>進行表</td><td>チーム（事務局・広報・作家サポート・まち）ごとのスケジュール。1行が1タスク、◆が期限。<span class="k">▸</span> で手順が開きます。</td></tr>
+<tr><td>自分のタスク</td><td>自分が担当しているタスクの次の手順、ほかの人のタスクで自分が手伝う手順、担当を募集中のタスク。まずはここを見ます。</td></tr>
+<tr><td>相談</td><td>相談中のものと、決まったこと。</td></tr>
+<tr><td>予定</td><td>日程調整、カレンダー、これからの予定。</td></tr>
+<tr><td>アーティスト・会場</td><td>各組・各会場のカードと、準備の表（組×手順）。</td></tr>
+</tbody></table>
+<p>タスクの色は、手順と日付から自動で決まります。自分で色を選ぶことはありません。</p>
+<p class="legend"><span class="red"><span class="dot"></span>相談したい・期限すぎ・担当なし（期限が近い）</span>　<span class="yellow"><span class="dot"></span>待っている・期限が近い</span>　<span class="green"><span class="dot"></span>進めている</span>　<span class="pale"><span class="dot"></span>まだ・担当なし</span>　<span class="gray"><span class="dot"></span>終わった</span></p>
+
+<h2 id="do">よくやること</h2>
+<table class="how"><thead><tr><th>やりたいこと</th><th>どこで・何を押すか</th></tr></thead><tbody>
+<tr><td>手順を進める</td><td>手順の左の印を押すたびに <span class="marks"><span class="k">・ まだ</span>→<span class="k">▶ やっている</span>→<span class="k">✓ 済</span></span> と進みます。自分のタスク・進行表・詳細ページのどこで押しても同じです。</td></tr>
+<tr><td>タスクを引き受ける</td><td>自分のタスク →「担当を募集中のタスク」→ <span class="k">やります</span></td></tr>
+<tr><td>返事待ち・困っていることを知らせる</td><td>タスクの詳細 → <span class="k">待っている</span> か <span class="k">相談したい</span>（ひとこと添えられます）。「相談したい」は実行委員のチャットに知らせが届きます。</td></tr>
+<tr><td>タスクを足す（実行委員）</td><td>進行表 → <span class="k">＋ タスクを足す</span> → タスク名・チーム・最初の手順と期限 → <span class="k">足す</span>。そのまま詳細ページが開くので、続けて手順を足せます。</td></tr>
+<tr><td>手順を足す</td><td>タスク（またはアーティスト・会場）の詳細 → 手順の下の「手順を足す」に名前・担当・期限 → <span class="k">足す</span></td></tr>
+<tr><td>メモを残す</td><td>詳細 →「メモ・経緯」に1行 → <span class="k">残す</span>。決まったことや、来年役立つことだけでかまいません。</td></tr>
+<tr><td>資料を置く</td><td>詳細 →「資料・ファイル」に名前とリンク（https://…）→ <span class="k">足す</span>。ファイルはGoogleドライブに置き、そのリンクを貼ります。</td></tr>
+<tr><td>予定を入れる</td><td>予定 → <span class="k">＋予定を入れる</span>。会議のあとは予定の詳細に議事録のリンクを置きます。</td></tr>
+<tr><td>日程を合わせる</td><td>予定 → <span class="k">＋日程調整をはじめる</span> → 候補を2つ以上。呼ばれた人は ○△× を押し、いちばん合う候補に <span class="k">（日付）に決める</span> が出るので、押すと予定に入ります。</td></tr>
+<tr><td>アーティスト・会場の準備を進める</td><td>アーティスト・会場 → 準備の表のマスを押す（印は手順と同じ ・▶✓）。</td></tr>
+</tbody></table>
+
+<h2 id="decide">相談して決める</h2>
+<p>最終決定者は置きません。みんなの意見をもとに、相談した人が決定を書きます。返事の強制、締め切り、「黙っていれば賛成」はありません。</p>
+<table class="how"><thead><tr><th>やりたいこと</th><th>どこで・何を押すか</th></tr></thead><tbody>
+<tr><td>相談する（実行委員）</td><td>相談 → <span class="k">＋ 新しい相談</span>、またはタスクの詳細 → <span class="k">＋ このタスクについて相談する</span>。種類を選びます：意見を聞く／案から選ぶ（A案・B案を並べる）／会議で決める。</td></tr>
+<tr><td>意見を言う</td><td>相談のページ → <span class="k">💬 チャットで話す</span> → そのスレッドに返信、または 👍。案から選ぶ相談では、気に入った案に <span class="k">👍 いいね</span>。サポーターもできます。</td></tr>
+<tr><td>決める</td><td>自分が出した相談 → <span class="k">決定する</span> → 決まったことと、参考にした意見（名前）にチェック。タスクのメモとチャットに自動で残ります。</td></tr>
+</tbody></table>
+
+<h2 id="chat">チャット（Googleチャット）</h2>
+<p>話し合いはGoogleチャット、決まったことと進み具合はこのページ、と分けています。チャットの中で場所を探す必要はありません。各ページの <span class="k">💬 チャットで話す</span> を押すと、その話題が開きます。</p>
+<p>覚えることは3つ：知らせのリンクを押す／スレッドに返信する／👍で反応する。くわしくは運営ページの <span class="k">チャットの使い方</span>。</p>
+
+<h2 id="admin">事務局がやること（本番の準備）</h2>
+<p>画面ではなく、元になるスプレッドシートで事務局がまとめて入れるものです。ふだん使う人は気にしなくてかまいません。</p>
+<table class="how"><thead><tr><th>入れるもの</th><th>どこで</th></tr></thead><tbody>
+<tr><td>メンバー（使う人）</td><td>メンバーのシートに1人1行：名前・メール・役目（実行委員／サポーター）・チーム。ここにいる人だけがログインできます。</td></tr>
+<tr><td>最初のタスク</td><td>タスクと手順のシートにまとめて入れる。そのあとは実行委員が画面の <span class="k">＋ タスクを足す</span> で足します。</td></tr>
+<tr><td>アーティスト・会場</td><td>アーティスト・会場のシートに1組・1会場ずつ。</td></tr>
+<tr><td>準備の型（全組・全会場に共通の手順）</td><td>準備の型のシート。1行足すと、全組・全会場の準備の表に列が1つ増えます。</td></tr>
+<tr><td>チャットのスペース</td><td>Googleチャットで事務局がつくる（みんな・実行委員・チームごと・アーティストごと）。</td></tr>
+</tbody></table>
+
+<p style="margin-top:30px"><a class="btn main go" href="./">運営ページを開く</a></p>
+</div></main>
+</body>
+</html>

@@ -116,7 +116,13 @@ function viewPlan(){
       <div class="track ${c}">${grid()}<span class="bar" style="left:${a}%;width:${Math.max(1.5, z - a)}%"></span>${i.steps.map(x => `<span class="tick ${isDone(x) ? 'on' : x.s ? 'doing' : ''}" style="left:${pos(x.due)}%" title="${esc(x.t)} ${md(x.due)}"></span>`).join('')}<span class="due" style="left:${z}%" title="${esc(i.title)} ${md(due(i))}"></span></div></div>`
       + (op ? i.steps.map((x, n) => { const k = cellMark(x)[1]; return `<div class="row sub"><div class="rname">${cell(i, n)}<span class="grow">${esc(x.t)}${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}<small>${esc(x.who || '担当なし')}・${md(x.due)}</small></span></div><div class="track">${grid()}<span class="pt ${k}" style="left:${pos(x.due)}%"></span></div></div>`; }).join('') : '');
   }).join('')).join('');
-  return `<p class="legend"><span class="red"><span class="dot"></span>相談・期限すぎ・担当なし ${cnt('red')}</span><span class="yellow"><span class="dot"></span>待っている・期限が近い ${cnt('yellow')}</span><span class="green"><span class="dot"></span>進めている ${cnt('green')}</span><span class="pale"><span class="dot"></span>まだ・担当なし ${cnt('pale')}</span><span class="gray"><span class="dot"></span>終わった ${cnt('gray')}</span><span>◆ 期限</span></p>
+  const formTask = `<div class="card form"><b>タスクを足す</b><input type="text" id="t-title" placeholder="タスク名（例：会場の下見ツアー）">
+    <div class="line2"><select id="t-team">${DB.teams.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select><select id="t-owner"><option value="">担当はまだ決めない</option><option value="${esc(U.me)}">自分が担当する</option></select></div>
+    <div class="line2"><input type="text" id="t-step" placeholder="最初の手順（例：日程を決める）"><input type="date" id="t-date" value="${TODAY}"></div>
+    <textarea id="t-about" placeholder="なにをするか（なくてもよい）"></textarea>
+    <div><button class="btn main" data-act="addtask">足す</button> <button class="btn" data-act="form" data-v="">やめる</button></div></div>`;
+  return `${isIinn(U.me) ? (U.form === 'task' ? formTask : `<div class="row-between" style="margin-bottom:10px"><span></span><button class="btn" data-act="form" data-v="task">＋ タスクを足す</button></div>`) : ''}
+  <p class="legend"><span class="red"><span class="dot"></span>相談・期限すぎ・担当なし ${cnt('red')}</span><span class="yellow"><span class="dot"></span>待っている・期限が近い ${cnt('yellow')}</span><span class="green"><span class="dot"></span>進めている ${cnt('green')}</span><span class="pale"><span class="dot"></span>まだ・担当なし ${cnt('pale')}</span><span class="gray"><span class="dot"></span>終わった ${cnt('gray')}</span><span>◆ 期限</span></p>
   <div class="tl"><div class="tl-inner">${head}${evRow}${body}</div></div>`;
 }
 
@@ -376,6 +382,10 @@ const ACT = {
     if (i.kind === 'task') x.s = nx; else if (x.extra != null) i.ref.extra[x.extra].s = nx; else i.ref.s[x.t] = nx; },
   addstep: d => { const i = byId(d.id), title = val('s-title'), date = val('s-date'); if (!title || !date) return say('手順の名前と期限を入れてください'), false;
     const list = i.kind === 'task' ? i.ref.steps : i.ref.extra; list.push({t:title, who:val('s-who'), due:date, s:''}); list.sort((a, b) => a.due.localeCompare(b.due)); },
+  addtask: () => { const title = val('t-title'), step = val('t-step'), date = val('t-date'), owner = val('t-owner');
+    if (!title || !step || !date) return say('タスク名と、最初の手順・期限を入れてください'), false;
+    const id = 't' + Date.now(); DB.tasks.push({id, team:val('t-team'), title, owner, about:val('t-about'), steps:[{t:step, who:owner, due:date, s:''}], log:[], files:[]});
+    U.form = null; U.hist.push(U.detail); U.detail = id; window.scrollTo(0, 0); },
   memo: d => { const t = val('memo'); if (!t) return false; target(d.id).log.push([TODAY, U.me, t]); },
   addfile: d => { const n = val('file-name'), u = val('file-url'); if (!n) return say('名前を入れてください'), false;
     if (u && !/^https?:\/\//.test(u)) return say('リンクは https:// から入れてください'), false; target(d.id).files.push([n, '資料', u]); },
@@ -408,7 +418,7 @@ const ACT = {
   addevent: () => { const title = val('f-title'), date = val('f-date'); if (!title || !date) return say('何の予定かと日付を入れてください'), false;
     DB.events.push({id:'e' + Date.now(), date, time:val('f-time'), title, place:val('f-place'), files:[], log:[]}); U.form = null; },
   back: () => { U.detail = U.hist.pop() || null; },
-  reset: () => { ask('押した内容を消して、最初の状態に戻しますか？', () => { try { localStorage.removeItem(KEY); } catch (e) {} DB = load(); U.detail = null; U.hist = []; }); return false; }
+  reset: () => { ask('押した内容を消して、最初の状態に戻しますか？', () => { try { localStorage.removeItem(KEY); } catch (e) {} DB = load(); U.detail = null; U.hist = []; U.form = null; U.cform = null; }); return false; }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.id === 'who') return; const d = b.dataset;
