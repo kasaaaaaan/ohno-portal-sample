@@ -2,7 +2,8 @@
    データは data.js の SAMPLE。押した内容はこのブラウザの localStorage にだけ残す（本番はGASでシートに書く）。 */
 (() => {
 'use strict';
-const KEY = 'ohno-portal-sample-v4';
+// data.js を書き換えたら保存の場所も変わる＝前に押した内容は消え、新しいデータから始まる
+const KEY = 'ohno-portal-sample-' + [...JSON.stringify(window.SAMPLE)].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7).toString(36);
 const copy = o => JSON.parse(JSON.stringify(o));
 let DB = load();
 function load(){
