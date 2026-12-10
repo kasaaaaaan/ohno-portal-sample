@@ -13,7 +13,7 @@ function load(){
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* 保存できなくても画面は動かす */ } }
 /* data.js の手順は [名前, 担当チーム, 期限, 状態, 担当の人] の配列。画面では {t, team, who, due, s} にそろえる（s：'' まだ／'進行中'／'済'。del：消した） */
 function normalize(db){
-  db.tasks.forEach(t => { t.steps = t.steps.map(x => ({t:x[0], team:x[1], due:x[2], s:x[3] === 1 ? '済' : x[3] || '', who:x[4] || ''})); t.wait = t.wait || []; });
+  db.tasks.forEach(t => { t.steps = t.steps.map(x => ({t:x[0], team:x[1], due:x[2], s:x[3] === 1 ? '済' : x[3] || '', who:x[4] || '', ask:!!x[5]})); t.wait = t.wait || []; });
   db.teams.filter(tm => tm.id !== 'jim').forEach(tm => db.spaces.push({id:'t-' + tm.id, name:tm.name + (tm.kind === 'プロジェクト' ? '' : 'チーム'), who:tm.name + 'の人', use:tm.name + 'のタスク'}));
   [...db.tasks, ...db.artists, ...db.venues, ...db.events].forEach(x => { x.log = x.log || []; x.files = x.files || []; });
   [...db.artists, ...db.venues].forEach(x => { x.extra = x.extra || []; });
@@ -98,7 +98,7 @@ function cell(i, n, big){
 function stepRow(i, n, opt = {}){
   const x = i.steps[n];
   if (opt.edit && U.edit && U.edit[0] === i.id && U.edit[1] === n) return stepForm(i, n);
-  return `<div class="step ${isDone(x) ? 'is-done' : ''}">${cell(i, n, true)}<span class="grow"><span class="nm">${esc(x.t)}</span>${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}${opt.task ? `<br><button class="link sub" data-open="${i.id}">${esc(i.title)}</button>` : ''}</span><span class="sub when ${lateStep(x) ? 'late' : ''}">${opt.noWho ? '' : esc(whoText(x)) + '・'}${md(x.due)}</span>${opt.edit ? `<button class="btn sm edit" data-act="editstep" data-id="${i.id}" data-n="${n}" aria-label="${esc(x.t)}を直す">直す</button>` : ''}</div>`;
+  return `<div class="step ${isDone(x) ? 'is-done' : ''}">${cell(i, n, true)}<span class="grow"><span class="nm">${esc(x.t)}</span>${x.ask && !x.who && !isDone(x) ? '<span class="tag wtag">お手伝い募集</span>' : ''}${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}${opt.task ? `<br><button class="link sub" data-open="${i.id}">${esc(i.title)}</button>` : ''}</span><span class="sub when ${lateStep(x) ? 'late' : ''}">${opt.noWho ? '' : esc(whoText(x)) + '・'}${md(x.due)}</span>${opt.edit ? `<button class="btn sm edit" data-act="editstep" data-id="${i.id}" data-n="${n}" aria-label="${esc(x.t)}を直す">直す</button>` : ''}</div>`;
 }
 /* 手順を直す（名前・担当チーム・人・期限）・消す。消した手順は行を残して出さない（記録のため） */
 const teamOpts = sel => DB.teams.map(tm => `<option value="${tm.id}" ${tm.id === sel ? 'selected' : ''}>${esc(tm.name)}</option>`).join('');
@@ -107,6 +107,7 @@ function stepForm(i, n){
   const x = i.steps[n];
   return `<div class="card form stepform"><input type="text" id="e-title" value="${esc(x.t)}" aria-label="手順の名前">
     <div class="line3"><select id="e-team" aria-label="担当チーム">${teamOpts(x.team)}</select><select id="e-who" aria-label="担当の人">${whoOpts(x.who)}</select><input type="date" id="e-date" value="${esc(x.due)}" aria-label="期限"></div>
+    <label class="sub"><input type="checkbox" id="e-ask" ${x.ask ? 'checked' : ''}> サポーターにもお手伝いを募集する</label>
     <div class="row-between"><span><button class="btn main sm" data-act="savestep" data-id="${i.id}" data-n="${n}">保存</button> <button class="btn sm" data-act="editstep" data-id="">やめる</button></span><button class="btn sm danger" data-act="delstep" data-id="${i.id}" data-n="${n}">この手順を消す</button></div></div>`;
 }
 const FLAGS = [['待っている', 'yellow', '何を待っているか（例：〇〇さんの返事）'], ['相談したい', 'red', '何を相談したいか（例：枚数を決めたい）']];
@@ -143,7 +144,7 @@ function viewPlan(){
   const sorted = list => list.sort((a, b) => due(a).localeCompare(due(b)));
   const body = (U.team ? DB.teams.filter(tm => tm.id === U.team) : DB.teams).map(tm => `<div class="grp">${esc(tm.name)}${tm.kind === 'プロジェクト' ? '<small>プロジェクト</small>' : ''}</div>` + sorted(M.items.filter(i => i.team === tm.id)).map(i => rowOf(i)).join('')).join('')
     + (U.team ? (h => h.length ? `<div class="grp">ほかのチームのタスク<small>${esc(teamName(U.team))}が手順で関わる</small></div>` + h.map(i => rowOf(i, true)).join('') : '')(sorted(M.items.filter(i => i.team !== U.team && i.steps.some(x => x.team === U.team)))) : '');
-  const filter = `<div class="tfilter" role="group" aria-label="チームで絞る">${[['', 'すべて'], ...DB.teams.map(tm => [tm.id, tm.name])].map(([v, l]) => `<button class="btn sm seg" data-act="team" data-v="${v}" aria-pressed="${(U.team || '') === v}">${esc(l)}</button>`).join('')}</div>`;
+  const filter = `<div class="tfilter" role="group" aria-label="チームで絞る">${[['', 'すべて'], ...DB.teams.map(tm => [tm.id, tm.name])].map(([v, l]) => `<button class="btn sm seg" data-act="team" data-v="${v}" aria-pressed="${(U.team || '') === v}">${esc(l)}</button>`).join('')}${isIinn(U.me) ? '<button class="link sub" data-open="set:teams">チーム・プロジェクトの設定</button>' : ''}</div>`;
   const formTask = `<div class="card form"><b>タスクを足す</b><input type="text" id="t-title" placeholder="タスク名（例：会場の下見ツアー）">
     <div class="line2"><select id="t-team">${DB.teams.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select><select id="t-owner"><option value="">担当はまだ決めない</option><option value="${esc(U.me)}">自分が担当する</option></select></div>
     <div class="line2"><input type="text" id="t-step" placeholder="最初の手順（例：日程を決める）"><input type="date" id="t-date" value="${TODAY}"></div>
@@ -166,11 +167,13 @@ function mineData(){
   const free = M.items.filter(i => !i.owner && status(i) !== 'done').sort((a, b) => due(a).localeCompare(due(b)));
   return {mine, helps, free, polls:DB.polls.filter(waiting)};
 }
+const nextEv = i => DB.events.filter(e => e.task === i.id && e.date >= TODAY).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))[0];
 function viewMine(){
   const {mine, helps, free, polls} = mineData();
   const ownCard = i => { const n = next(i);
     return `<div class="card task-card"><div class="row-between"><button class="t" data-open="${i.id}"><span class="dot ${ST[status(i)][1]}"></span>${esc(i.title)}</button>${stLabel(i)}</div>
-    ${n ? `<div class="nextlabel">次の手順</div>${stepRow(i, i.steps.indexOf(n))}` : ''}${flagButtons(i)}</div>`; };
+    ${n ? `<div class="nextlabel">次の手順</div>${stepRow(i, i.steps.indexOf(n))}` : ''}${(e => e ? `<div class="nextev"><span class="sub">次の予定</span><button class="link" data-open="ev:${e.id}">${mdw(e.date)}${e.time ? ' ' + esc(e.time) : ''} ${esc(e.title)}</button></div>` : '')(nextEv(i))}${flagButtons(i)}</div>`; };
+  const wanted = M.items.filter(i => i.kind === 'task').flatMap(i => i.steps.map((x, n) => ({i, x, n})).filter(o => o.x.ask && !o.x.who && !isDone(o.x))).sort((a, b) => a.x.due.localeCompare(b.x.due));
   const helpCard = g => `<div class="card task-card"><div class="row-between"><button class="t" data-open="${g.i.id}">${esc(g.i.title)}</button><span class="sub">担当：${esc(g.i.owner || 'なし')}</span></div>${g.ns.map(n => stepRow(g.i, n, {noWho:true})).join('')}</div>`;
   const cut = Math.max(2, helps.filter(g => days(TODAY, g.first) <= LATER).length), soon = helps.slice(0, cut), later = helps.slice(cut); // 近いものだけ出し、先のものはたたむ（最低2件は出す）
   const myC = DB.consults.filter(c => !c.closed && c.by === U.me), used = DB.consults.filter(c => c.closed && c.closed.credits.includes(U.me));
@@ -179,7 +182,8 @@ function viewMine(){
   ${myC.length ? `<h2>自分の相談（${myC.length}）</h2>${ccards(myC)}` : ''}
   ${helps.length ? `<h2>手伝う手順（${helps.reduce((s, g) => s + g.ns.length, 0)}）</h2><div class="cards two">${soon.map(helpCard).join('')}</div>
     ${later.length ? `<details class="more"><summary>もっと先の手順（${later.reduce((s, g) => s + g.ns.length, 0)}）</summary><div class="cards two">${later.map(helpCard).join('')}</div></details>` : ''}` : ''}
-  ${free.length ? `<details class="more"${mine.length ? '' : ' open'}><summary>担当を募集中のタスク（${free.length}）</summary><div class="box">${free.map(i => `<div class="free"><span class="grow"><button class="link" data-open="${i.id}"><b>${esc(i.title)}</b></button><span class="about">${esc(i.about || '')}</span><span class="sub">${esc(teamName(i.team))}・${md(due(i))}まで</span></span>${i.kind === 'task' ? `<button class="btn sm" data-act="take" data-id="${i.id}">やります</button>` : ''}</div>`).join('')}</div></details>` : ''}
+  ${free.length && isIinn(U.me) ? `<details class="more"${mine.length ? '' : ' open'}><summary>担当を募集中のタスク（${free.length}）</summary><div class="box">${free.map(i => `<div class="free"><span class="grow"><button class="link" data-open="${i.id}"><b>${esc(i.title)}</b></button><span class="about">${esc(i.about || '')}</span><span class="sub">${esc(teamName(i.team))}・${md(due(i))}まで</span></span>${i.kind === 'task' ? `<button class="btn sm" data-act="take" data-id="${i.id}">やります</button>` : ''}</div>`).join('')}</div></details>` : ''}
+  ${wanted.length ? `<h2>お手伝い募集（${wanted.length}）</h2><div class="box">${wanted.map(o => `<div class="free"><span class="grow"><b>${esc(o.x.t)}</b><span class="sub">${esc(o.i.title)}・${esc(teamName(o.x.team))}・${md(o.x.due)}まで</span></span><button class="btn sm" data-act="helpstep" data-id="${o.i.id}" data-n="${o.n}">手伝える</button></div>`).join('')}</div>` : ''}
   ${used.length ? `<details class="more"><summary>自分の意見が参考にされた相談（${used.length}）</summary>${ccards(used)}</details>` : ''}`;
 }
 
@@ -191,7 +195,7 @@ const best = p => { const sc = p.cands.map((c, k) => { const v = Object.values(p
 const candText = c => `${mdw(c[0])} ${c[1]}`;
 function pollCard(p){
   const b = best(p), names = Object.keys(p.answers), mine = p.answers[U.me] || [];
-  return `<div class="card poll"><div class="row-between"><b>${esc(p.title)}</b><span class="sub">${esc(p.place || '')}・呼びかけ：${esc(p.by)}</span></div>
+  return `<div class="card poll"><div class="row-between"><b>${esc(p.title)}</b><span class="sub">${esc(p.place || '')}・呼びかけ：${esc(p.by)}</span></div>${taskLink(p.task)}
   <table><thead><tr><th style="text-align:left">候補</th><th>あなた（${esc(U.me)}）</th></tr></thead><tbody>
   ${p.cands.map((c, k) => { const v = names.map(n => p.answers[n][k]); const cn = s => v.filter(x => x === s).length;
     return `<tr class="${k === b ? 'best' : ''}"><td class="c"><b>${esc(candText(c))}</b><div class="names"><b class="cnts">○${cn('○')} △${cn('△')} ×${cn('×')}</b>　${names.map(n => `${esc(n)}${p.answers[n][k] || '－'}`).join('　')}</div></td>
@@ -208,12 +212,14 @@ function calendar(){
   return `<div class="cal"><div class="cal-head"><button class="btn sm" data-act="cal" data-v="-1" aria-label="前の月">‹</button><b>${y}年${m}月</b><button class="btn sm" data-act="cal" data-v="1" aria-label="次の月">›</button></div>
   <div class="cal-grid">${[...DOW].map(w => `<div class="dow">${w}</div>`).join('')}${cells.join('')}</div></div>`;
 }
+const taskSel = (id, sel) => `<select id="${id}" aria-label="関係するタスク"><option value="">関係するタスク（なくてもよい）</option>${DB.tasks.map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>`;
+const taskLink = id => (t => t ? `<button class="link sub" data-open="${t.id}">タスク：${esc(t.title)}</button>` : '')(id && task(id));
 const evItem = e => `<button class="item" data-open="ev:${e.id}"><span class="d">${md(e.date)}<small>（${DOW[toD(e.date).getDay()]}）${esc(e.time)}</small></span><span><b>${esc(e.title)}</b>${e.place ? `<br><span class="sub">${esc(e.place)}</span>` : ''}${e.files.length ? `<br><span class="sub">資料 ${e.files.length}</span>` : ''}</span></button>`;
 function viewSched(){
   const open = DB.polls.filter(p => p.decided == null), sorted = [...DB.events].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const up = sorted.filter(e => e.date >= TODAY), past = sorted.filter(e => e.date < TODAY).reverse();
-  const formEvent = `<div class="card form"><b>予定を入れる</b><input type="text" id="f-title" placeholder="何の予定か（例：全体ミーティング #03）"><div class="line" style="grid-template-columns:150px 1fr"><input type="date" id="f-date" value="${TODAY}"><input type="text" id="f-time" placeholder="時間（例：19:00〜）"></div><input type="text" id="f-place" placeholder="場所（例：事務所・オンライン）"><div><button class="btn main" data-act="addevent">入れる</button> <button class="btn" data-act="form" data-v="">やめる</button></div></div>`;
-  const formPoll = `<div class="card form"><b>日程調整をはじめる</b><input type="text" id="p-title" placeholder="何の集まりか（例：サインの打合せ）"><input type="text" id="p-place" placeholder="場所（例：オンライン）"><span class="sub">来てほしい人</span><div class="pick">${DB.people.map(n => `<label><input type="checkbox" class="p-to" value="${esc(n)}" ${n === U.me ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>
+  const formEvent = `<div class="card form"><b>予定を入れる</b><input type="text" id="f-title" placeholder="何の予定か（例：全体ミーティング #03）"><div class="line" style="grid-template-columns:150px 1fr"><input type="date" id="f-date" value="${TODAY}"><input type="text" id="f-time" placeholder="時間（例：19:00〜）"></div><input type="text" id="f-place" placeholder="場所（例：事務所・オンライン）">${taskSel('f-task', U.ftask)}<div><button class="btn main" data-act="addevent">入れる</button> <button class="btn" data-act="form" data-v="">やめる</button></div></div>`;
+  const formPoll = `<div class="card form"><b>日程調整をはじめる</b><input type="text" id="p-title" placeholder="何の集まりか（例：サインの打合せ）"><input type="text" id="p-place" placeholder="場所（例：オンライン）">${taskSel('p-task', U.ftask)}<span class="sub">来てほしい人</span><div class="pick">${DB.people.map(n => `<label><input type="checkbox" class="p-to" value="${esc(n)}" ${n === U.me ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>
     <span class="sub">候補の日と時間（時間は「夜」「午後」などでもよい）</span><div id="cands">${[0, 1, 2].map(() => `<div class="line" style="margin-bottom:6px"><input type="date" class="c-date"><input type="text" class="c-time" placeholder="例：19:00〜／夜"></div>`).join('')}</div>
     <div><button class="btn sm" data-act="morecand">＋候補を足す</button></div><div><button class="btn main" data-act="addpoll">はじめる</button> <button class="btn" data-act="form" data-v="">やめる</button></div></div>`;
   return `<div class="row-between"><span></span><span><button class="btn" data-act="form" data-v="event">＋予定を入れる</button> <button class="btn" data-act="form" data-v="poll">＋日程調整をはじめる</button></span></div>
@@ -262,22 +268,28 @@ function depBox(i){
   ${can ? `<div class="addrow two"><select id="dep-add" aria-label="先に必要なタスクを足す"><option value="">先に必要なタスクを足す</option>${cands.map(x => `<option value="${x.id}">${esc(teamName(x.team))}：${esc(x.title)}</option>`).join('')}</select><button class="btn" data-act="adddep" data-id="${i.id}">足す</button></div>` : ''}
   <h2>このタスクを待っているタスク</h2>${a.length ? a.map(x => depRow(x)).join('') : empty}`;
 }
-const canRelease = i => i.kind === 'task' && i.owner && (i.owner === U.me || myTeams().includes('jim'));
+/* タスクの予定：このタスクに付いた予定と日程調整。足すと予定ページにも出る */
+function taskSched(i){
+  const evs = DB.events.filter(e => e.task === i.id).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)), ps = DB.polls.filter(p => p.task === i.id && p.decided == null);
+  return `<h2>予定</h2>${ps.map(p => `<div class="file"><span class="tag wtag">日程調整中</span><button class="link" data-tab="sched">${esc(p.title)}</button></div>`).join('')}${evs.length ? `<div class="evlist">${evs.map(evItem).join('')}</div>` : ps.length ? '' : empty}
+  ${isIinn(U.me) ? `<div style="margin-top:8px"><button class="btn" data-act="form" data-v="event" data-task="${i.id}">＋ 予定を入れる</button> <button class="btn" data-act="form" data-v="poll" data-task="${i.id}">＋ 日程調整をはじめる</button></div>` : ''}`;
+}
 function viewDetail(i){
   const r = i.ref || {}, rel = related(i), canAdd = i.kind !== 'agg';
   return `<button class="btn" data-act="back">← 戻る</button>
   <p class="sub" style="margin:14px 0 0">${esc(teamName(i.team))}</p><h3>${esc(i.title)}</h3>
   <p class="sub" style="margin:0">${i.sub ? esc(i.sub) + '・' : ''}担当：${esc(i.owner || 'なし')}・${mdw(due(i))}まで・${i.kind === 'artist' || i.kind === 'venue' ? `準備 ${i.steps.filter(isDone).length}/${i.steps.length}` : stLabel(i)}</p>
   ${blocked(i) ? `<p class="flagnote yellow"><b>前のタスク待ち</b>：${waitingOn(i).map(x => esc(x.title)).join('、')} がまだ終わっていません</p>` : ''}
-  ${flagButtons(i)}${canRelease(i) ? `<div><button class="link sub" data-act="release" data-id="${i.id}">担当を外して、募集中にする</button></div>` : ''}
+  ${flagButtons(i)}
   ${chatBtn(i.kind, i)}
   <div class="dgrid"><div>
     <h2>概要</h2>${i.about || r.hope ? `<p style="margin:0">${esc(i.about || '')}</p>${r.hope ? `<p class="sub" style="margin:4px 0 0">会場の希望：${esc(r.hope)}</p>` : ''}` : empty}
-    <h2>手順</h2><div class="box">${byDue(i).map(n => stepRow(i, n, {edit:i.kind === 'task'})).join('')}</div>
+    <h2>手順</h2><div class="box">${byDue(i).map(n => stepRow(i, n, {edit:i.kind === 'task' && isIinn(U.me)})).join('')}</div>
     ${canAdd ? `<div class="addstep"><input type="text" id="s-title" placeholder="手順を足す（例：見積もりをとる）"><select id="s-team" aria-label="担当チーム">${teamOpts(i.team)}</select><select id="s-who" aria-label="担当の人">${whoOpts('')}</select><input type="date" id="s-date" value="${TODAY}"><button class="btn" data-act="addstep" data-id="${i.id}">足す</button></div>` : ''}
     ${i.kind === 'agg' ? `<h2>${i.id === 'all-art' ? 'アーティストごと' : '会場ごと'}</h2>${matrix(i.of, i.id === 'all-art' ? DB.artistSteps : DB.venueSteps)}` : ''}
     ${r.issues ? `<h2>課題</h2><div class="box">${r.issues.map(([t, s]) => `<div class="c"><span>${esc(s)}</span>${esc(t)}</div>`).join('')}</div>` : ''}
     ${i.kind === 'task' ? (cs => `<h2>相談</h2>${cs.length ? ccards(cs) : ''}${isIinn(U.me) ? `<div style="margin-top:8px"><button class="btn" data-act="cform" data-v="new" data-task="${i.id}">＋ このタスクについて相談する</button></div>` : cs.length ? '' : empty}`)(DB.consults.filter(c => c.task === i.id)) : ''}
+    ${i.kind === 'task' ? taskSched(i) : ''}
     ${canAdd ? `<h2>メモ・経緯</h2>${memoBox(i.id, r.log)}` : ''}
   </div><aside>
     ${i.kind === 'artist' ? `<h2>公開する情報</h2><div class="box"><div class="c"><span>呼び名</span>${esc(r.id)}</div><div class="c"><span>参加のかたち・ジャンル</span>${esc(i.sub || '未定')}</div><div class="c"><span>会場</span>${esc(r.venue || '未定')}</div></div>` : ''}
@@ -291,6 +303,7 @@ function viewEvent(e){
   return `<button class="btn" data-act="back">← 戻る</button>
   <p class="sub" style="margin:14px 0 0">予定</p><h3>${esc(e.title)}</h3>
   <p class="sub" style="margin:0">${mdw(e.date)}${e.time ? ' ' + esc(e.time) : ''}${e.place ? '・' + esc(e.place) : ''}</p>
+  ${taskLink(e.task)}
   ${chatBtn('event', e)}
   ${(cs => cs.length ? `<h2>この会議で決めること</h2>${ccards(cs)}` : '')(DB.consults.filter(c => c.ev === e.id))}
   <div class="dgrid"><div><h2>メモ・決まったこと</h2>${memoBox('ev:' + e.id, e.log)}</div>
@@ -310,6 +323,19 @@ function chatOf(kind, x){
 function chatBtn(kind, x){ const [sp, th] = chatOf(kind, x);
   return `<div class="chatlink"><button class="btn chatbtn" data-act="chat" data-sp="${sp}" data-th="${esc(th)}">💬 チャットで話す</button><span class="sub">${esc(spaceName(sp))}${th ? '　›　' + esc(th) : ''}</span><button class="link sub" data-open="help:chat">使い方</button></div>`; }
 const gmsg = (title, lines) => `<div class="gmsg"><span class="gapp">大野芸術祭ポータル（自動）</span><b>${esc(title)}</b>${lines.filter(Boolean).map(l => `<span>${esc(l)}</span>`).join('')}<span class="glink">ポータルで開く ›</span></div>`;
+/* チーム・プロジェクトの設定。実行委員ならだれでも。タスクや手順で使っているものは消せない（先にタスクを移す） */
+const teamUsed = id => DB.tasks.filter(t => t.team === id || t.steps.some(x => x.team === id)).length;
+function viewTeams(){
+  const kinds = k => ['チーム', 'プロジェクト'].map(v => `<option ${v === k ? 'selected' : ''}>${v}</option>`).join('');
+  return `<button class="btn" data-act="back">← 戻る</button><h3 style="margin-top:14px">チーム・プロジェクトの設定</h3>
+  <div class="box">${DB.teams.map((tm, n) => { const c = teamUsed(tm.id); return `<div class="trow">
+    <input type="text" id="tn-${tm.id}" value="${esc(tm.name)}" aria-label="名前"><select id="tk-${tm.id}" aria-label="種類">${kinds(tm.kind)}</select>
+    <small>タスク${c}件</small>
+    <button class="btn sm" data-act="tmove" data-id="${tm.id}" data-v="-1" ${n ? '' : 'disabled'} aria-label="${esc(tm.name)}を上へ">↑</button><button class="btn sm" data-act="tmove" data-id="${tm.id}" data-v="1" ${n < DB.teams.length - 1 ? '' : 'disabled'} aria-label="${esc(tm.name)}を下へ">↓</button>
+    <button class="btn sm danger" data-act="tdel" data-id="${tm.id}" ${c || tm.id === 'jim' ? 'disabled title="タスクがあるので削除できません"' : ''}>削除</button></div>`; }).join('')}</div>
+  <div><button class="btn main" data-act="tsave">保存</button></div>
+  <h2>追加</h2><div class="trow"><input type="text" id="tn-new" placeholder="名前（例：音楽イベント）"><select id="tk-new" aria-label="種類">${kinds('プロジェクト')}</select><button class="btn" data-act="tadd">追加</button></div>`;
+}
 function viewHelp(){
   const sp = DB.spaces.filter(x => !x.id.startsWith('a-'));
   return `<button class="btn" data-act="back">← 戻る</button><h3 style="margin-top:14px">チャットの使い方</h3>
@@ -351,7 +377,7 @@ function consultForm(){
   ${f.kind === 'pick' ? `<div id="c-opts">${[0, 1, 2].map(k => `<input type="text" class="c-opt" placeholder="案${'ABC'[k]}（例：文字を大きく）${k > 1 ? '　なくてもよい' : ''}" style="margin-bottom:6px">`).join('')}</div>` : ''}
   ${f.kind === 'meet' ? `<select id="c-ev"><option value="">決める会議</option>${ups.map(e => `<option value="${e.id}">${mdw(e.date)} ${esc(e.title)}</option>`).join('')}</select>` : ''}
   <input type="text" id="c-link" placeholder="画像・資料のリンク（https://…　なくてもよい）" value="${esc(f.link || '')}">
-  <div class="line2"><select id="c-task"><option value="">関係するタスク（なくてもよい）</option>${DB.tasks.map(t => `<option value="${t.id}" ${f.task === t.id ? 'selected' : ''}>${esc(t.title)}</option>`).join('')}</select>
+  <div class="line2">${taskSel('c-task', f.task)}
   <label class="sub">いつまでに決めたいか<input type="date" id="c-aim" value="${esc(f.aim || '')}"></label></div>
   <div><button class="btn main" data-act="addconsult">相談する</button> <button class="btn" data-act="cform" data-v="close">やめる</button></div></div>`;
 }
@@ -395,7 +421,7 @@ function render(){
   document.getElementById('who').innerHTML = peopleOpts(U.me);
   document.getElementById('tabs').innerHTML = TABS.map(([k, v]) => `<button role="tab" data-tab="${k}" aria-selected="${U.tab === k && !U.detail}">${v}${k === 'mine' && b ? `<span class="badge">${b}</span>` : ''}</button>`).join('');
   const ev = U.detail && evById(U.detail), co = U.detail && cById(U.detail), d = U.detail && !ev && !co && byId(U.detail);
-  document.getElementById('view').innerHTML = U.detail === 'help:chat' ? viewHelp() : ev ? viewEvent(ev) : co ? viewConsult(co) : d ? viewDetail(d) : {plan:viewPlan, mine:viewMine, consult:viewConsults, sched:viewSched, people:viewPeople}[U.tab]();
+  document.getElementById('view').innerHTML = U.detail === 'help:chat' ? viewHelp() : U.detail === 'set:teams' ? viewTeams() : ev ? viewEvent(ev) : co ? viewConsult(co) : d ? viewDetail(d) : {plan:viewPlan, mine:viewMine, consult:viewConsults, sched:viewSched, people:viewPeople}[U.tab]();
   const tl = document.querySelector('.tl');
   if (tl && U.scroll != null) tl.scrollLeft = U.scroll;
 }
@@ -412,14 +438,22 @@ document.getElementById('dlg-no').addEventListener('click', () => { dlgFn = null
 const val = id => (document.getElementById(id) || {}).value?.trim() || '';
 const task = id => DB.tasks.find(x => x.id === id);
 const target = id => evById(id) || byId(id).ref; // メモ・資料を足す先
+const backToTask = () => { if (U.from) { U.detail = U.from; U.from = null; window.scrollTo(0, 0); } }; // タスクの詳細から足したときは、そのタスクに戻る
 const ACT = {
+  helpstep: d => { const i = byId(d.id), x = i.steps[Number(d.n)]; ask(`「${x.t}」（${i.title}）を手伝いますか？`, () => { x.who = U.me; i.ref.log.push([TODAY, U.me, `手順「${x.t}」を手伝うことになった`]); }); return false; },
+  tsave: () => { const names = DB.teams.map(tm => val('tn-' + tm.id)); if (names.some(v => !v)) return say('名前が空のものがあります'), false;
+    DB.teams.forEach((tm, n) => { tm.name = names[n]; tm.kind = val('tk-' + tm.id); const sp = DB.spaces.find(x => x.id === 't-' + tm.id); if (sp) sp.name = tm.name + (tm.kind === 'プロジェクト' ? '' : 'チーム'); }); say('保存しました'); return false; },
+  tadd: () => { const name = val('tn-new'), kind = val('tk-new'); if (!name) return say('名前を入れてください'), false; if (DB.teams.some(tm => tm.name === name)) return say('同じ名前があります'), false;
+    const id = 'tm' + Date.now().toString(36); DB.teams.push({id, name, kind}); DB.spaces.push({id:'t-' + id, name:name + (kind === 'プロジェクト' ? '' : 'チーム'), who:name + 'の人', use:name + 'のタスク'}); },
+  tmove: d => { const n = DB.teams.findIndex(tm => tm.id === d.id), m = n + Number(d.v); if (m < 0 || m >= DB.teams.length) return false; [DB.teams[n], DB.teams[m]] = [DB.teams[m], DB.teams[n]]; },
+  tdel: d => { const tm = DB.teams.find(x => x.id === d.id); if (teamUsed(tm.id)) return say('タスクがあるので削除できません'), false;
+    ask(`「${tm.name}」を削除しますか？`, () => { DB.teams = DB.teams.filter(x => x !== tm); DB.spaces = DB.spaces.filter(x => x.id !== 't-' + tm.id); Object.values(DB.member).forEach(a => { const k = a.indexOf(tm.id); if (k >= 0) a.splice(k, 1); }); if (U.team === tm.id) U.team = ''; }); return false; },
   toggle: d => { U.open[d.id] = !U.open[d.id]; U.focus = U.open[d.id] ? d.id : U.focus === d.id ? null : U.focus; },
   team: d => { U.team = d.v || ''; },
   take: d => { const t = task(d.id); ask(`「${t.title}」の担当になりますか？`, () => { t.owner = U.me; }); return false; },
-  release: d => { const t = task(d.id); ask(`「${t.title}」の担当を外して、募集中にしますか？`, () => { t.owner = ''; t.flag = ''; t.flagNote = ''; }); return false; },
   editstep: d => { U.edit = d.id ? [d.id, Number(d.n)] : null; },
   savestep: d => { const i = byId(d.id), x = i.steps[Number(d.n)], title = val('e-title'), date = val('e-date'); if (!title || !date) return say('手順の名前と期限を入れてください'), false;
-    Object.assign(x, {t:title, team:val('e-team'), who:val('e-who'), due:date}); i.ref.steps.sort((a, b) => a.due.localeCompare(b.due)); U.edit = null; },
+    Object.assign(x, {t:title, team:val('e-team'), who:val('e-who'), due:date, ask:document.getElementById('e-ask').checked}); i.ref.steps.sort((a, b) => a.due.localeCompare(b.due)); U.edit = null; },
   delstep: d => { const i = byId(d.id), x = i.steps[Number(d.n)]; if (i.steps.length < 2) return say('手順が1つだけのときは消せません。名前や期限を直してください'), false;
     ask(`手順「${x.t}」を消しますか？`, () => { x.del = true; U.edit = null; }); return false; },
   adddep: d => { const v = val('dep-add'); if (!v) return false; const t = task(d.id); if (!t.wait.includes(v)) t.wait.push(v); },
@@ -438,7 +472,7 @@ const ACT = {
   memo: d => { const t = val('memo'); if (!t) return false; target(d.id).log.push([TODAY, U.me, t]); },
   addfile: d => { const n = val('file-name'), u = val('file-url'); if (!n) return say('名前を入れてください'), false;
     if (u && !/^https?:\/\//.test(u)) return say('リンクは https:// から入れてください'), false; target(d.id).files.push([n, '資料', u]); },
-  cform: d => { if (d.v === 'close') { U.cform = null; return; } U.cform = {kind:'easy', task:d.task || ''}; U.tab = 'consult'; U.detail = null; U.hist = []; window.scrollTo(0, 0); },
+  cform: d => { if (d.v === 'close') { U.cform = null; return; } U.cform = {kind:'easy', task:d.task || ''}; U.from = d.task || null; U.tab = 'consult'; U.detail = null; U.hist = []; window.scrollTo(0, 0); },
   ckind: d => { U.cform = {...U.cform, task:val('c-task'), title:val('c-title'), body:val('c-body'), link:val('c-link'), aim:val('c-aim'), kind:d.v}; },
   addconsult: () => { const f = U.cform, title = val('c-title'), link = val('c-link'), opts = [...document.querySelectorAll('.c-opt')].map(x => x.value.trim()).filter(Boolean);
     if (!title) return say('件名を入れてください'), false;
@@ -447,7 +481,7 @@ const ACT = {
     const c = {id:'c' + Date.now(), kind:f.kind, task:val('c-task'), title, body:val('c-body'), link, aim:val('c-aim'), by:U.me, picks:{}};
     if (f.kind === 'pick') c.opts = opts.map((t, k) => ({t:`${'ABC'[k]}案：${t}`}));
     if (f.kind === 'meet') c.ev = val('c-ev');
-    DB.consults.unshift(c); U.cform = null; U.hist = [null]; U.detail = 'c:' + c.id; },
+    DB.consults.unshift(c); U.cform = null; U.hist = [U.from || null]; U.from = null; U.detail = 'c:' + c.id; },
   pick: d => { const c = DB.consults.find(x => x.id === d.id), k = Number(d.k), p = c.picks[U.me] || []; c.picks[U.me] = p.includes(k) ? p.filter(x => x !== k) : [...p, k]; },
   chat: d => { say(`本番では Googleチャットが開きます。\nスペース：${spaceName(d.sp)}${d.th ? '\nスレッド：' + d.th : ''}`); return false; },
   closing: d => { U.closing = d.id || null; },
@@ -455,23 +489,23 @@ const ACT = {
     c.closed = {date:TODAY, text, credits:[...document.querySelectorAll('.cr:checked')].map(x => x.value)}; U.closing = null;
     const t = c.task && task(c.task); if (t) t.log.push([TODAY, U.me, `相談「${c.title}」の決定：${text}${c.kind === 'pick' ? `（${pickText(c)}）` : ''}`]); },
   view: d => { U.view[d.k] = d.v; },
-  form: d => { U.form = d.v || null; },
+  form: d => { U.form = d.v || null; U.ftask = d.task || ''; if (d.task) { U.from = d.task; U.tab = 'sched'; U.detail = null; U.hist = []; window.scrollTo(0, 0); } },
   cal: d => { const [y, m] = U.calMonth.split('-').map(Number); const x = new Date(y, m - 1 + Number(d.v), 1); U.calMonth = fmt(x).slice(0, 7); },
   ans: d => { const p = DB.polls.find(x => x.id === d.id); const a = p.answers[U.me] || p.cands.map(() => ''); a[Number(d.k)] = a[Number(d.k)] === d.v ? '' : d.v; p.answers[U.me] = a; },
   decide: d => { const p = DB.polls.find(x => x.id === d.id), c = p.cands[Number(d.k)];
-    ask(`「${p.title}」を ${candText(c)} に決めて、予定に入れますか？`, () => { p.decided = Number(d.k); DB.events.push({id:'e' + Date.now(), date:c[0], time:c[1], title:p.title, place:p.place, files:[], log:[]}); }); return false; },
+    ask(`「${p.title}」を ${candText(c)} に決めて、予定に入れますか？`, () => { p.decided = Number(d.k); DB.events.push({id:'e' + Date.now(), date:c[0], time:c[1], title:p.title, place:p.place, task:p.task || '', files:[], log:[]}); }); return false; },
   morecand: () => { document.getElementById('cands').insertAdjacentHTML('beforeend', '<div class="line" style="margin-bottom:6px"><input type="date" class="c-date"><input type="text" class="c-time" placeholder="例：19:00〜／夜"></div>'); return false; },
   addpoll: () => { const title = val('p-title'), cands = [...document.querySelectorAll('#cands .line')].map(l => [l.querySelector('.c-date').value, l.querySelector('.c-time').value.trim()]).filter(c => c[0]);
     if (!title || cands.length < 2) return say('何の集まりかと、候補を2つ以上入れてください'), false;
-    DB.polls.unshift({id:'p' + Date.now(), title, place:val('p-place'), by:U.me, to:[...document.querySelectorAll('.p-to:checked')].map(x => x.value), cands, answers:{}}); U.form = null; },
+    DB.polls.unshift({id:'p' + Date.now(), title, place:val('p-place'), task:val('p-task'), by:U.me, to:[...document.querySelectorAll('.p-to:checked')].map(x => x.value), cands, answers:{}}); U.form = null; backToTask(); },
   addevent: () => { const title = val('f-title'), date = val('f-date'); if (!title || !date) return say('何の予定かと日付を入れてください'), false;
-    DB.events.push({id:'e' + Date.now(), date, time:val('f-time'), title, place:val('f-place'), files:[], log:[]}); U.form = null; },
+    DB.events.push({id:'e' + Date.now(), date, time:val('f-time'), title, place:val('f-place'), task:val('f-task'), files:[], log:[]}); U.form = null; backToTask(); },
   back: () => { U.detail = U.hist.pop() || null; },
   reset: () => { ask('押した内容を消して、最初の状態に戻しますか？', () => { try { localStorage.removeItem(KEY); } catch (e) {} DB = load(); U.detail = null; U.hist = []; U.form = null; U.cform = null; }); return false; }
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.id === 'who') return; const d = b.dataset;
-  if (d.tab) { U.tab = d.tab; U.detail = null; U.hist = []; U.form = null; U.cform = null; window.scrollTo(0, 0); }
+  if (d.tab) { U.tab = d.tab; U.detail = null; U.hist = []; U.form = null; U.cform = null; U.from = null; window.scrollTo(0, 0); }
   else if (d.open) { U.hist.push(U.detail); U.detail = d.open; U.flagFor = null; U.closing = null; U.edit = null; window.scrollTo(0, 0); }
   else if (d.act && ACT[d.act]) { if (ACT[d.act](d) === false) return; save(); }
   else return;
@@ -480,6 +514,7 @@ document.addEventListener('click', e => {
 /* 自己チェック：wait の先があるか、状態がどれかに当てはまるか、印が ・→▶→✓→・ と一周するか */
 M.items.forEach(i => { (i.wait || []).forEach(w => console.assert(byId(w), 'wait not found', i.id, w)); console.assert(ST[status(i)], 'status', i.id);
   if (i.kind === 'task') i.steps.forEach(x => console.assert(teamName(x.team), 'step team', i.id, x.t)); console.assert(teamName(i.team), 'team', i.id); });
+[...DB.events, ...DB.polls].forEach(x => console.assert(!x.task || task(x.task), 'event/poll task', x.id));
 console.assert(NEXT[NEXT[NEXT['']]] === '', 'cycle');
 DB.consults.forEach(c => { console.assert(KINDS[c.kind], 'kind', c.id); console.assert(!c.task || byId(c.task), 'consult task', c.id); });
 render();

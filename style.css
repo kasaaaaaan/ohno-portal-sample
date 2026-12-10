@@ -222,3 +222,8 @@ table.mx{border-collapse:collapse;font-size:13px;min-width:100%}
 @media(max-width:560px){.line3{grid-template-columns:1fr 1fr}.line3 input{grid-column:1/-1}}
 .btn.danger{color:var(--clay);border-color:#f0c9bd}
 .file.dep{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.file.dep small{flex:1}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 70px auto auto auto;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.box .trow:first-child{border-top:0}
+h2+.trow{grid-template-columns:minmax(0,1fr) 130px auto;border-top:0}
+@media(max-width:560px){.trow{grid-template-columns:1fr 1fr}.trow input{grid-column:1/-1}}
+.btn:disabled{opacity:.4;cursor:default}
+.nextev{display:flex;gap:8px;align-items:baseline;margin-top:6px;font-size:14px}
