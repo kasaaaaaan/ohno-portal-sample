@@ -11,9 +11,10 @@ function load(){
   return normalize(copy(window.SAMPLE));
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) { /* 保存できなくても画面は動かす */ } }
-/* data.js の手順は [名前, 担当, 期限, 状態] の配列。画面では {t, who, due, s} にそろえる（s：'' まだ／'進行中'／'済'） */
+/* data.js の手順は [名前, 担当チーム, 期限, 状態, 担当の人] の配列。画面では {t, team, who, due, s} にそろえる（s：'' まだ／'進行中'／'済'。del：消した） */
 function normalize(db){
-  db.tasks.forEach(t => { t.steps = t.steps.map(x => ({t:x[0], who:x[1], due:x[2], s:x[3] === 1 ? '済' : x[3] || ''})); });
+  db.tasks.forEach(t => { t.steps = t.steps.map(x => ({t:x[0], team:x[1], due:x[2], s:x[3] === 1 ? '済' : x[3] || '', who:x[4] || ''})); t.wait = t.wait || []; });
+  db.teams.filter(tm => tm.id !== 'jim').forEach(tm => db.spaces.push({id:'t-' + tm.id, name:tm.name + (tm.kind === 'プロジェクト' ? '' : 'チーム'), who:tm.name + 'の人', use:tm.name + 'のタスク'}));
   [...db.tasks, ...db.artists, ...db.venues, ...db.events].forEach(x => { x.log = x.log || []; x.files = x.files || []; });
   [...db.artists, ...db.venues].forEach(x => { x.extra = x.extra || []; });
   db.consults.forEach(c => { c.picks = c.picks || {}; });
@@ -40,20 +41,29 @@ const U = {tab:'plan', detail:null, hist:[], open:{}, me:(() => { try { return l
 const isDone = x => x.s === '済';
 function model(){
   /* アーティスト・会場の手順＝共通の型（準備の型）＋その組・会場だけで足した手順（extra） */
-  const own = (ref, tpl) => [...tpl.map(([t, w, d]) => ({t, who:w, due:d, s:ref.s[t] || ''})), ...ref.extra.map((x, k) => ({...x, extra:k}))];
-  const art = DB.artists.map(a => ({id:'a-' + a.id, kind:'artist', team:'sakka', title:'アーティスト ' + a.id, sub:[a.kind, a.genre].filter(Boolean).join('・'), owner:'コーディネーター', ref:a, steps:own(a, DB.artistSteps)}));
-  const ven = DB.venues.map(v => ({id:'v-' + v.id, kind:'venue', team:'machi', title:v.id, sub:'使うアーティスト：' + v.artists, owner:'まち', ref:v, steps:own(v, DB.venueSteps)}));
+  const isTeam = w => DB.teams.some(tm => tm.id === w);
+  const own = (ref, tpl) => [...tpl.map(([t, w, d]) => ({t, team:isTeam(w) ? w : '', who:isTeam(w) ? '' : w, due:d, s:ref.s[t] || ''})), ...ref.extra.map((x, k) => ({...x, extra:k}))];
+  const art = DB.artists.map(a => ({id:'a-' + a.id, kind:'artist', team:'coord', title:'アーティスト ' + a.id, sub:[a.kind, a.genre].filter(Boolean).join('・'), owner:'コーディネーター', ref:a, steps:own(a, DB.artistSteps)}));
+  const ven = DB.venues.map(v => ({id:'v-' + v.id, kind:'venue', team:'jim', title:v.id, sub:'使うアーティスト：' + v.artists, owner:'事務局', ref:v, steps:own(v, DB.venueSteps)}));
   const agg = (id, list, tpl, team, title, owner, about) => ({id, kind:'agg', of:list, team, title, owner, about,
     steps:tpl.map(([t, w, d], n) => { const s = list.map(i => i.steps[n].s), k = s.filter(x => x === '済').length;
-      return {t, who:w, due:d, s:k === list.length ? '済' : s.some(Boolean) ? '進行中' : '', cnt:`${k}/${list.length}`}; })});
-  const aggs = [agg('all-art', art, DB.artistSteps, 'sakka', 'アーティストごとの準備（8組）', 'コーディネーター', '8組それぞれ、広報素材から搬出まで同じ流れで進める。'),
-                agg('all-ven', ven, DB.venueSteps, 'machi', '会場ごとの準備（6会場）', 'まち', '会場それぞれ、オーナーの了解からご挨拶まで同じ流れで進める。')];
-  const items = [...DB.tasks.map(t => ({...t, kind:'task', ref:t})), ...aggs];
+      return {t, team:isTeam(w) ? w : '', who:isTeam(w) ? '' : w, due:d, s:k === list.length ? '済' : s.some(Boolean) ? '進行中' : '', cnt:`${k}/${list.length}`}; })});
+  const aggs = [agg('all-art', art, DB.artistSteps, 'coord', 'アーティストごとの準備（8組）', 'コーディネーター', '8組それぞれ、広報素材から搬出まで同じ流れで進める。'),
+                agg('all-ven', ven, DB.venueSteps, 'jim', '会場ごとの準備（6会場）', '事務局', '会場それぞれ、オーナーの了解からご挨拶まで同じ流れで進める。')];
+  const items = [...DB.tasks.map(t => ({...t, kind:'task', ref:t, steps:t.steps.filter(x => !x.del)})), ...aggs]; // 消した手順は出さない（行は残す）
   return {items, art, ven, all:[...items, ...art, ...ven]};
 }
 let M = model();
 const byId = id => M.all.find(i => i.id === id);
-const teamName = id => DB.teams.find(t => t.id === id).name;
+const teamName = id => (DB.teams.find(t => t.id === id) || {name:''}).name;
+const whoText = x => x.who || teamName(x.team) || '担当なし'; // 人が決まっていなければ担当チーム
+const myTeams = () => DB.member[U.me] || [];
+/* タスクの前後：先に必要なタスク（wait）と、このタスクを待っているタスク */
+const befores = i => (i.wait || []).map(byId).filter(Boolean);
+const afters = i => M.items.filter(x => (x.wait || []).includes(i.id));
+const waitingOn = i => status(i) === 'done' ? [] : befores(i).filter(x => status(x) !== 'done');
+const blocked = i => waitingOn(i).length > 0 && !!next(i) && days(TODAY, next(i).due) <= ASK; // 前が終わっていないのに、こちらの期限が近い
+const otherTeams = i => [...new Set(i.steps.map(x => x.team).filter(t => t && t !== i.team))];
 const due = i => i.steps.reduce((m, x) => x.due > m ? x.due : m, i.steps[0]?.due || TODAY);
 const byDue = i => i.steps.map((x, n) => n).sort((a, b) => i.steps[a].due.localeCompare(i.steps[b].due) || a - b); // 足した手順も期限の順に
 const next = i => i.steps[byDue(i).find(n => !isDone(i.steps[n]))];
@@ -73,7 +83,8 @@ function status(i){
 }
 const ST = {done:['終わった','gray'], none:['担当なし','red'], free:['担当なし','pale'], help:['相談したい','red'], over:['期限すぎ','red'], wait:['待っている','yellow'], soon:['期限が近い','yellow'], doing:['進めている','green'], todo:['まだ','pale']};
 const isRed = i => ST[status(i)][1] === 'red';
-const addTag = i => i.add ? '<span class="tag">追加案</span>' : '';
+const waitTag = i => blocked(i) ? '<span class="tag wtag">前のタスク待ち</span>' : '';
+const teamChips = i => otherTeams(i).map(t => `<span class="tchip">＋${esc(teamName(t))}</span>`).join('');
 
 /* ---------- 共通の部品 ---------- */
 const NEXT = {'':'進行中', '進行中':'済', '済':''};
@@ -86,7 +97,17 @@ function cell(i, n, big){
 }
 function stepRow(i, n, opt = {}){
   const x = i.steps[n];
-  return `<div class="step ${isDone(x) ? 'is-done' : ''}">${cell(i, n, true)}<span class="grow"><span class="nm">${esc(x.t)}</span>${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}${opt.task ? `<br><button class="link sub" data-open="${i.id}">${esc(i.title)}</button>` : ''}</span><span class="sub when ${lateStep(x) ? 'late' : ''}">${opt.noWho ? '' : esc(x.who || '担当なし') + '・'}${md(x.due)}</span></div>`;
+  if (opt.edit && U.edit && U.edit[0] === i.id && U.edit[1] === n) return stepForm(i, n);
+  return `<div class="step ${isDone(x) ? 'is-done' : ''}">${cell(i, n, true)}<span class="grow"><span class="nm">${esc(x.t)}</span>${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}${opt.task ? `<br><button class="link sub" data-open="${i.id}">${esc(i.title)}</button>` : ''}</span><span class="sub when ${lateStep(x) ? 'late' : ''}">${opt.noWho ? '' : esc(whoText(x)) + '・'}${md(x.due)}</span>${opt.edit ? `<button class="btn sm edit" data-act="editstep" data-id="${i.id}" data-n="${n}" aria-label="${esc(x.t)}を直す">直す</button>` : ''}</div>`;
+}
+/* 手順を直す（名前・担当チーム・人・期限）・消す。消した手順は行を残して出さない（記録のため） */
+const teamOpts = sel => DB.teams.map(tm => `<option value="${tm.id}" ${tm.id === sel ? 'selected' : ''}>${esc(tm.name)}</option>`).join('');
+const whoOpts = sel => `<option value="">チームのだれか</option>` + DB.people.map(p => `<option ${p === sel ? 'selected' : ''}>${esc(p)}</option>`).join('');
+function stepForm(i, n){
+  const x = i.steps[n];
+  return `<div class="card form stepform"><input type="text" id="e-title" value="${esc(x.t)}" aria-label="手順の名前">
+    <div class="line3"><select id="e-team" aria-label="担当チーム">${teamOpts(x.team)}</select><select id="e-who" aria-label="担当の人">${whoOpts(x.who)}</select><input type="date" id="e-date" value="${esc(x.due)}" aria-label="期限"></div>
+    <div class="row-between"><span><button class="btn main sm" data-act="savestep" data-id="${i.id}" data-n="${n}">保存</button> <button class="btn sm" data-act="editstep" data-id="">やめる</button></span><button class="btn sm danger" data-act="delstep" data-id="${i.id}" data-n="${n}">この手順を消す</button></div></div>`;
 }
 const FLAGS = [['待っている', 'yellow', '何を待っているか（例：〇〇さんの返事）'], ['相談したい', 'red', '何を相談したいか（例：枚数を決めたい）']];
 function flagButtons(i){
@@ -110,12 +131,19 @@ function viewPlan(){
   const cnt = c => M.items.filter(i => ST[status(i)][1] === c).length;
   const head = `<div class="row hd"><div class="rname"></div><div class="track">${MONTHS.map(d => `<span class="mlabel" style="left:${pos(d)}%">${Number(d.slice(5, 7))}月</span>`).join('')}${WEEKS.map(d => `<span class="wlabel" style="left:${pos(d)}%">${Number(d.slice(8))}</span>`).join('')}<span class="tlabel" style="left:${pos(TODAY)}%">今日 ${md(TODAY)}</span><span class="klabel" style="left:${pos(F0)}%">会期</span></div></div>`;
   const evRow = `<div class="row evrow"><div class="rname"><span style="padding:6px 0 0 34px;font-weight:700">予定</span></div><div class="track">${grid()}${DB.events.map(e => `<button class="evdot" style="left:${pos(e.date)}%" data-open="ev:${e.id}" title="${esc(mdw(e.date) + ' ' + e.title)}" aria-label="${esc(mdw(e.date) + ' ' + e.title)}"></button>`).join('')}</div></div>`;
-  const body = DB.teams.map(tm => `<div class="grp">${esc(tm.name)}</div>` + M.items.filter(i => i.team === tm.id).sort((a, b) => due(a).localeCompare(due(b))).map(i => {
+  /* ▸で開いたタスク（U.focus）の前後のタスクを目立たせる */
+  const f = U.focus && byId(U.focus), rel = new Set(f ? [...befores(f), ...afters(f)].map(x => x.id) : []);
+  const rowOf = (i, helping) => {
     const c = ST[status(i)][1], a = pos(addDays(i.steps[byDue(i)[0]].due, -7)), z = pos(due(i)), op = U.open[i.id];
-    return `<div class="row"><div class="rname"><button class="arw" data-act="toggle" data-id="${i.id}" aria-expanded="${!!op}" aria-label="手順を${op ? '閉じる' : '開く'}">${op ? '▾' : '▸'}</button><button class="mname ${c}" data-open="${i.id}"><span class="dot"></span><b>${esc(i.title)}</b>${addTag(i)}<small>${esc(i.owner || '担当なし')}・${md(due(i))}${i.flag ? `・<span class="st ${c}">${esc(i.flag)}</span>` : ''}</small></button></div>
+    const cls = [helping ? 'helping' : '', i.id === U.focus ? 'focus' : '', rel.has(i.id) ? 'rel' : ''].join(' ');
+    return `<div class="row ${cls}"><div class="rname"><button class="arw" data-act="toggle" data-id="${i.id}" aria-expanded="${!!op}" aria-label="手順を${op ? '閉じる' : '開く'}">${op ? '▾' : '▸'}</button><button class="mname ${c}" data-open="${i.id}"><span class="dot"></span><b>${esc(i.title)}</b>${rel.has(i.id) ? `<span class="tag reltag">${befores(f).includes(i) ? '先に必要' : 'これを待つ'}</span>` : ''}${waitTag(i)}${teamChips(i)}<small>${esc(i.owner || '担当なし')}・${md(due(i))}${i.flag ? `・<span class="st ${c}">${esc(i.flag)}</span>` : ''}</small></button></div>
       <div class="track ${c}">${grid()}<span class="bar" style="left:${a}%;width:${Math.max(1.5, z - a)}%"></span>${i.steps.map(x => `<span class="tick ${isDone(x) ? 'on' : x.s ? 'doing' : ''}" style="left:${pos(x.due)}%" title="${esc(x.t)} ${md(x.due)}"></span>`).join('')}<span class="due" style="left:${z}%" title="${esc(i.title)} ${md(due(i))}"></span></div></div>`
-      + (op ? i.steps.map((x, n) => { const k = cellMark(x)[1]; return `<div class="row sub"><div class="rname">${cell(i, n)}<span class="grow">${esc(x.t)}${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}<small>${esc(x.who || '担当なし')}・${md(x.due)}</small></span></div><div class="track">${grid()}<span class="pt ${k}" style="left:${pos(x.due)}%"></span></div></div>`; }).join('') : '');
-  }).join('')).join('');
+      + (op ? i.steps.map((x, n) => { const k = cellMark(x)[1]; return `<div class="row sub"><div class="rname">${cell(i, n)}<span class="grow">${esc(x.t)}${x.cnt ? ` <b class="cnt">${x.cnt}</b>` : ''}<small>${esc(whoText(x))}・${md(x.due)}</small></span></div><div class="track">${grid()}<span class="pt ${k}" style="left:${pos(x.due)}%"></span></div></div>`; }).join('') : '');
+  };
+  const sorted = list => list.sort((a, b) => due(a).localeCompare(due(b)));
+  const body = (U.team ? DB.teams.filter(tm => tm.id === U.team) : DB.teams).map(tm => `<div class="grp">${esc(tm.name)}${tm.kind === 'プロジェクト' ? '<small>プロジェクト</small>' : ''}</div>` + sorted(M.items.filter(i => i.team === tm.id)).map(i => rowOf(i)).join('')).join('')
+    + (U.team ? (h => h.length ? `<div class="grp">ほかのチームのタスク<small>${esc(teamName(U.team))}が手順で関わる</small></div>` + h.map(i => rowOf(i, true)).join('') : '')(sorted(M.items.filter(i => i.team !== U.team && i.steps.some(x => x.team === U.team)))) : '');
+  const filter = `<div class="tfilter" role="group" aria-label="チームで絞る">${[['', 'すべて'], ...DB.teams.map(tm => [tm.id, tm.name])].map(([v, l]) => `<button class="btn sm seg" data-act="team" data-v="${v}" aria-pressed="${(U.team || '') === v}">${esc(l)}</button>`).join('')}</div>`;
   const formTask = `<div class="card form"><b>タスクを足す</b><input type="text" id="t-title" placeholder="タスク名（例：会場の下見ツアー）">
     <div class="line2"><select id="t-team">${DB.teams.map(tm => `<option value="${tm.id}">${esc(tm.name)}</option>`).join('')}</select><select id="t-owner"><option value="">担当はまだ決めない</option><option value="${esc(U.me)}">自分が担当する</option></select></div>
     <div class="line2"><input type="text" id="t-step" placeholder="最初の手順（例：日程を決める）"><input type="date" id="t-date" value="${TODAY}"></div>
@@ -123,6 +151,7 @@ function viewPlan(){
     <div><button class="btn main" data-act="addtask">足す</button> <button class="btn" data-act="form" data-v="">やめる</button></div></div>`;
   return `${isIinn(U.me) ? (U.form === 'task' ? formTask : `<div class="row-between" style="margin-bottom:10px"><span></span><button class="btn" data-act="form" data-v="task">＋ タスクを足す</button></div>`) : ''}
   <p class="legend"><span class="red"><span class="dot"></span>相談・期限すぎ・担当なし ${cnt('red')}</span><span class="yellow"><span class="dot"></span>待っている・期限が近い ${cnt('yellow')}</span><span class="green"><span class="dot"></span>進めている ${cnt('green')}</span><span class="pale"><span class="dot"></span>まだ・担当なし ${cnt('pale')}</span><span class="gray"><span class="dot"></span>終わった ${cnt('gray')}</span><span>◆ 期限</span></p>
+  ${filter}${f ? `<p class="sub relnote">「${esc(f.title)}」の前後のタスクに印を付けています（先に必要／これを待つ）</p>` : ''}
   <div class="tl"><div class="tl-inner">${head}${evRow}${body}</div></div>`;
 }
 
@@ -131,7 +160,8 @@ const PRI = {help:0, over:1, soon:2, wait:3, doing:4, todo:5, none:6, free:6, do
 const LATER = 30; // これより先の手順は「もっと先」にたたむ
 function mineData(){
   const mine = M.items.filter(i => i.owner === U.me && status(i) !== 'done').sort((a, b) => PRI[status(a)] - PRI[status(b)] || due(a).localeCompare(due(b)));
-  const helps = M.items.filter(i => i.owner !== U.me).map(i => ({i, ns:i.steps.map((x, n) => n).filter(n => i.steps[n].who === U.me && !isDone(i.steps[n]))})).filter(g => g.ns.length)
+  const mt = myTeams(), mineStep = (i, x) => x.who === U.me || (!x.who && x.team !== i.team && mt.includes(x.team)); // 自分あて、またはほかのチームのタスクで自分のチームが担当する手順
+  const helps = M.items.filter(i => i.owner !== U.me).map(i => ({i, ns:i.steps.map((x, n) => n).filter(n => mineStep(i, i.steps[n]) && !isDone(i.steps[n]))})).filter(g => g.ns.length)
     .map(g => ({...g, first:g.i.steps[g.ns[0]].due})).sort((a, b) => a.first.localeCompare(b.first));
   const free = M.items.filter(i => !i.owner && status(i) !== 'done').sort((a, b) => due(a).localeCompare(due(b)));
   return {mine, helps, free, polls:DB.polls.filter(waiting)};
@@ -149,7 +179,7 @@ function viewMine(){
   ${myC.length ? `<h2>自分の相談（${myC.length}）</h2>${ccards(myC)}` : ''}
   ${helps.length ? `<h2>手伝う手順（${helps.reduce((s, g) => s + g.ns.length, 0)}）</h2><div class="cards two">${soon.map(helpCard).join('')}</div>
     ${later.length ? `<details class="more"><summary>もっと先の手順（${later.reduce((s, g) => s + g.ns.length, 0)}）</summary><div class="cards two">${later.map(helpCard).join('')}</div></details>` : ''}` : ''}
-  ${free.length ? `<details class="more"${mine.length ? '' : ' open'}><summary>担当を募集中のタスク（${free.length}）</summary><div class="box">${free.map(i => `<div class="free"><span class="grow"><button class="link" data-open="${i.id}"><b>${esc(i.title)}</b></button>${addTag(i)}<span class="about">${esc(i.about || '')}</span><span class="sub">${esc(teamName(i.team))}・${md(due(i))}まで</span></span>${i.kind === 'task' ? `<button class="btn sm" data-act="take" data-id="${i.id}">やります</button>` : ''}</div>`).join('')}</div></details>` : ''}
+  ${free.length ? `<details class="more"${mine.length ? '' : ' open'}><summary>担当を募集中のタスク（${free.length}）</summary><div class="box">${free.map(i => `<div class="free"><span class="grow"><button class="link" data-open="${i.id}"><b>${esc(i.title)}</b></button><span class="about">${esc(i.about || '')}</span><span class="sub">${esc(teamName(i.team))}・${md(due(i))}まで</span></span>${i.kind === 'task' ? `<button class="btn sm" data-act="take" data-id="${i.id}">やります</button>` : ''}</div>`).join('')}</div></details>` : ''}
   ${used.length ? `<details class="more"><summary>自分の意見が参考にされた相談（${used.length}）</summary>${ccards(used)}</details>` : ''}`;
 }
 
@@ -224,17 +254,27 @@ const filesBox = (id, files) => `${files.length ? files.map(([n, k, u]) => `<div
   <div class="addrow"><input type="text" id="file-name" placeholder="名前（例：議事録）"><input type="text" id="file-url" placeholder="リンク（https://…）"><button class="btn" data-act="addfile" data-id="${id}">足す</button></div>`;
 const memoBox = (id, log) => `${log.length ? `<div class="box">${[...log].reverse().map(([d, who, t]) => `<div class="c"><span>${md(d)}・${esc(who)}</span>${esc(t)}</div>`).join('')}</div>` : ''}
   <div class="addrow two"><input type="text" id="memo" placeholder="決まったこと・あとで役立つことを1行で"><button class="btn" data-act="memo" data-id="${id}">残す</button></div>`;
+/* タスクの前後。実行委員は、先に必要なタスクを足す・外すができる */
+const depRow = (x, del) => `<div class="file dep"><span class="dot ${ST[status(x)][1]}"></span><button class="link" data-open="${x.id}">${esc(x.title)}</button><small>${esc(teamName(x.team))}・${md(due(x))}まで・${ST[status(x)][0]}</small>${del ? `<button class="btn sm" data-act="deldep" data-id="${del}" data-v="${x.id}" aria-label="${esc(x.title)}を外す">外す</button>` : ''}</div>`;
+function depBox(i){
+  const b = befores(i), a = afters(i), can = isIinn(U.me), cands = M.items.filter(x => x.id !== i.id && !b.includes(x)).sort((p, q) => due(p).localeCompare(due(q)));
+  return `<h2>先に必要なタスク</h2>${b.length ? b.map(x => depRow(x, can && i.id)).join('') : empty}
+  ${can ? `<div class="addrow two"><select id="dep-add" aria-label="先に必要なタスクを足す"><option value="">先に必要なタスクを足す</option>${cands.map(x => `<option value="${x.id}">${esc(teamName(x.team))}：${esc(x.title)}</option>`).join('')}</select><button class="btn" data-act="adddep" data-id="${i.id}">足す</button></div>` : ''}
+  <h2>このタスクを待っているタスク</h2>${a.length ? a.map(x => depRow(x)).join('') : empty}`;
+}
+const canRelease = i => i.kind === 'task' && i.owner && (i.owner === U.me || myTeams().includes('jim'));
 function viewDetail(i){
   const r = i.ref || {}, rel = related(i), canAdd = i.kind !== 'agg';
   return `<button class="btn" data-act="back">← 戻る</button>
-  <p class="sub" style="margin:14px 0 0">${esc(teamName(i.team))}</p><h3>${esc(i.title)}${addTag(i)}</h3>
+  <p class="sub" style="margin:14px 0 0">${esc(teamName(i.team))}</p><h3>${esc(i.title)}</h3>
   <p class="sub" style="margin:0">${i.sub ? esc(i.sub) + '・' : ''}担当：${esc(i.owner || 'なし')}・${mdw(due(i))}まで・${i.kind === 'artist' || i.kind === 'venue' ? `準備 ${i.steps.filter(isDone).length}/${i.steps.length}` : stLabel(i)}</p>
-  ${flagButtons(i)}
+  ${blocked(i) ? `<p class="flagnote yellow"><b>前のタスク待ち</b>：${waitingOn(i).map(x => esc(x.title)).join('、')} がまだ終わっていません</p>` : ''}
+  ${flagButtons(i)}${canRelease(i) ? `<div><button class="link sub" data-act="release" data-id="${i.id}">担当を外して、募集中にする</button></div>` : ''}
   ${chatBtn(i.kind, i)}
   <div class="dgrid"><div>
     <h2>概要</h2>${i.about || r.hope ? `<p style="margin:0">${esc(i.about || '')}</p>${r.hope ? `<p class="sub" style="margin:4px 0 0">会場の希望：${esc(r.hope)}</p>` : ''}` : empty}
-    <h2>手順</h2><div class="box">${byDue(i).map(n => stepRow(i, n)).join('')}</div>
-    ${canAdd ? `<div class="addstep"><input type="text" id="s-title" placeholder="手順を足す（例：見積もりをとる）"><select id="s-who">${peopleOpts(i.owner || U.me)}</select><input type="date" id="s-date" value="${TODAY}"><button class="btn" data-act="addstep" data-id="${i.id}">足す</button></div>` : ''}
+    <h2>手順</h2><div class="box">${byDue(i).map(n => stepRow(i, n, {edit:i.kind === 'task'})).join('')}</div>
+    ${canAdd ? `<div class="addstep"><input type="text" id="s-title" placeholder="手順を足す（例：見積もりをとる）"><select id="s-team" aria-label="担当チーム">${teamOpts(i.team)}</select><select id="s-who" aria-label="担当の人">${whoOpts('')}</select><input type="date" id="s-date" value="${TODAY}"><button class="btn" data-act="addstep" data-id="${i.id}">足す</button></div>` : ''}
     ${i.kind === 'agg' ? `<h2>${i.id === 'all-art' ? 'アーティストごと' : '会場ごと'}</h2>${matrix(i.of, i.id === 'all-art' ? DB.artistSteps : DB.venueSteps)}` : ''}
     ${r.issues ? `<h2>課題</h2><div class="box">${r.issues.map(([t, s]) => `<div class="c"><span>${esc(s)}</span>${esc(t)}</div>`).join('')}</div>` : ''}
     ${i.kind === 'task' ? (cs => `<h2>相談</h2>${cs.length ? ccards(cs) : ''}${isIinn(U.me) ? `<div style="margin-top:8px"><button class="btn" data-act="cform" data-v="new" data-task="${i.id}">＋ このタスクについて相談する</button></div>` : cs.length ? '' : empty}`)(DB.consults.filter(c => c.task === i.id)) : ''}
@@ -242,7 +282,7 @@ function viewDetail(i){
   </div><aside>
     ${i.kind === 'artist' ? `<h2>公開する情報</h2><div class="box"><div class="c"><span>呼び名</span>${esc(r.id)}</div><div class="c"><span>参加のかたち・ジャンル</span>${esc(i.sub || '未定')}</div><div class="c"><span>会場</span>${esc(r.venue || '未定')}</div></div>` : ''}
     ${canAdd ? `<h2>資料・ファイル</h2>${filesBox(i.id, r.files)}` : ''}
-    <h2>関連するタスク</h2>${rel.length ? rel.map(([x, how]) => `<div class="file"><button class="link" data-open="${x.id}">${esc(x.title)}</button><small>${how}・${esc(teamName(x.team))}・${md(due(x))}・${ST[status(x)][0]}</small></div>`).join('') : empty}
+    ${i.kind === 'task' ? depBox(i) : `<h2>関連するタスク</h2>${rel.length ? rel.map(([x, how]) => `<div class="file"><button class="link" data-open="${x.id}">${esc(x.title)}</button><small>${how}・${esc(teamName(x.team))}・${md(due(x))}・${ST[status(x)][0]}</small></div>`).join('') : empty}`}
     ${i.kind === 'task' || i.kind === 'agg' ? `<h2>前回の実績</h2>${r.last ? `<div class="box">${esc(r.last)}</div>` : empty}` : ''}
     ${i.kind === 'task' ? `<h2>連絡先など</h2>${(r.contacts || []).length ? r.contacts.map(c => `<div class="file">${esc(c)}</div>`).join('') : empty}` : ''}
   </aside></div>`;
@@ -258,14 +298,14 @@ function viewEvent(e){
 }
 
 /* ---------- チャット（Gチャット）とのつなぎ。話すのはGチャットのスレッド、目次と記録はポータル ---------- */
-const TEAM_SPACE = {jim:'iin', koho:'t-koho', sakka:'t-sakka', machi:'t-machi'};
+const teamSpace = id => id === 'jim' ? 'iin' : 't-' + id;
 const spaceName = id => (DB.spaces.find(x => x.id === id) || {name:id}).name;
 function chatOf(kind, x){
   if (kind === 'artist') return ['a-' + x.ref.id, ''];
-  if (kind === 'venue') return ['t-machi', '【会場】' + x.title];
+  if (kind === 'venue') return ['iin', '【会場】' + x.title];
   if (kind === 'consult') return ['all', '【相談】' + x.title];
   if (kind === 'event') return ['all', `【予定】${md(x.date)} ${x.title}`];
-  return [TEAM_SPACE[x.team], '【タスク】' + x.title];
+  return [teamSpace(x.team), '【タスク】' + x.title];
 }
 function chatBtn(kind, x){ const [sp, th] = chatOf(kind, x);
   return `<div class="chatlink"><button class="btn chatbtn" data-act="chat" data-sp="${sp}" data-th="${esc(th)}">💬 チャットで話す</button><span class="sub">${esc(spaceName(sp))}${th ? '　›　' + esc(th) : ''}</span><button class="link sub" data-open="help:chat">使い方</button></div>`; }
@@ -373,18 +413,27 @@ const val = id => (document.getElementById(id) || {}).value?.trim() || '';
 const task = id => DB.tasks.find(x => x.id === id);
 const target = id => evById(id) || byId(id).ref; // メモ・資料を足す先
 const ACT = {
-  toggle: d => { U.open[d.id] = !U.open[d.id]; },
-  take: d => { const t = task(d.id); ask(`「${t.title}」の担当になりますか？`, () => { t.owner = U.me; t.steps.forEach(x => { if (!x.who) x.who = U.me; }); }); return false; },
+  toggle: d => { U.open[d.id] = !U.open[d.id]; U.focus = U.open[d.id] ? d.id : U.focus === d.id ? null : U.focus; },
+  team: d => { U.team = d.v || ''; },
+  take: d => { const t = task(d.id); ask(`「${t.title}」の担当になりますか？`, () => { t.owner = U.me; }); return false; },
+  release: d => { const t = task(d.id); ask(`「${t.title}」の担当を外して、募集中にしますか？`, () => { t.owner = ''; t.flag = ''; t.flagNote = ''; }); return false; },
+  editstep: d => { U.edit = d.id ? [d.id, Number(d.n)] : null; },
+  savestep: d => { const i = byId(d.id), x = i.steps[Number(d.n)], title = val('e-title'), date = val('e-date'); if (!title || !date) return say('手順の名前と期限を入れてください'), false;
+    Object.assign(x, {t:title, team:val('e-team'), who:val('e-who'), due:date}); i.ref.steps.sort((a, b) => a.due.localeCompare(b.due)); U.edit = null; },
+  delstep: d => { const i = byId(d.id), x = i.steps[Number(d.n)]; if (i.steps.length < 2) return say('手順が1つだけのときは消せません。名前や期限を直してください'), false;
+    ask(`手順「${x.t}」を消しますか？`, () => { x.del = true; U.edit = null; }); return false; },
+  adddep: d => { const v = val('dep-add'); if (!v) return false; const t = task(d.id); if (!t.wait.includes(v)) t.wait.push(v); },
+  deldep: d => { const t = task(d.id); t.wait = t.wait.filter(w => w !== d.v); },
   flag: d => { const t = task(d.id); if (t.flag === d.v) { t.flag = ''; t.flagNote = ''; U.flagFor = null; } else U.flagFor = [t.id, d.v]; },
   flagsave: d => { const t = task(d.id); t.flag = d.v; t.flagNote = val('flagnote'); U.flagFor = null; },
   flagcancel: () => { U.flagFor = null; },
   cell: d => { const i = byId(d.id), x = i.steps[Number(d.n)], nx = NEXT[x.s];
     if (i.kind === 'task') x.s = nx; else if (x.extra != null) i.ref.extra[x.extra].s = nx; else i.ref.s[x.t] = nx; },
   addstep: d => { const i = byId(d.id), title = val('s-title'), date = val('s-date'); if (!title || !date) return say('手順の名前と期限を入れてください'), false;
-    const list = i.kind === 'task' ? i.ref.steps : i.ref.extra; list.push({t:title, who:val('s-who'), due:date, s:''}); list.sort((a, b) => a.due.localeCompare(b.due)); },
+    const list = i.kind === 'task' ? i.ref.steps : i.ref.extra; list.push({t:title, team:val('s-team'), who:val('s-who'), due:date, s:''}); list.sort((a, b) => a.due.localeCompare(b.due)); },
   addtask: () => { const title = val('t-title'), step = val('t-step'), date = val('t-date'), owner = val('t-owner');
     if (!title || !step || !date) return say('タスク名と、最初の手順・期限を入れてください'), false;
-    const id = 't' + Date.now(); DB.tasks.push({id, team:val('t-team'), title, owner, about:val('t-about'), steps:[{t:step, who:owner, due:date, s:''}], log:[], files:[]});
+    const id = 't' + Date.now(); DB.tasks.push({id, team:val('t-team'), title, owner, about:val('t-about'), wait:[], steps:[{t:step, team:val('t-team'), who:'', due:date, s:''}], log:[], files:[]});
     U.form = null; U.hist.push(U.detail); U.detail = id; window.scrollTo(0, 0); },
   memo: d => { const t = val('memo'); if (!t) return false; target(d.id).log.push([TODAY, U.me, t]); },
   addfile: d => { const n = val('file-name'), u = val('file-url'); if (!n) return say('名前を入れてください'), false;
@@ -423,13 +472,14 @@ const ACT = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.id === 'who') return; const d = b.dataset;
   if (d.tab) { U.tab = d.tab; U.detail = null; U.hist = []; U.form = null; U.cform = null; window.scrollTo(0, 0); }
-  else if (d.open) { U.hist.push(U.detail); U.detail = d.open; U.flagFor = null; U.closing = null; window.scrollTo(0, 0); }
+  else if (d.open) { U.hist.push(U.detail); U.detail = d.open; U.flagFor = null; U.closing = null; U.edit = null; window.scrollTo(0, 0); }
   else if (d.act && ACT[d.act]) { if (ACT[d.act](d) === false) return; save(); }
   else return;
   render();
 });
 /* 自己チェック：wait の先があるか、状態がどれかに当てはまるか、印が ・→▶→✓→・ と一周するか */
-M.items.forEach(i => { (i.wait || []).forEach(w => console.assert(byId(w), 'wait not found', i.id, w)); console.assert(ST[status(i)], 'status', i.id); });
+M.items.forEach(i => { (i.wait || []).forEach(w => console.assert(byId(w), 'wait not found', i.id, w)); console.assert(ST[status(i)], 'status', i.id);
+  if (i.kind === 'task') i.steps.forEach(x => console.assert(teamName(x.team), 'step team', i.id, x.t)); console.assert(teamName(i.team), 'team', i.id); });
 console.assert(NEXT[NEXT[NEXT['']]] === '', 'cycle');
 DB.consults.forEach(c => { console.assert(KINDS[c.kind], 'kind', c.id); console.assert(!c.task || byId(c.task), 'consult task', c.id); });
 render();

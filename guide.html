@@ -39,13 +39,14 @@ table.how{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
 
 <h2 id="see">見る</h2>
 <table class="how"><thead><tr><th>タブ</th><th>見えるもの</th></tr></thead><tbody>
-<tr><td>進行表</td><td>チーム（事務局・広報・作家サポート・まち）ごとのスケジュール。1行が1タスク、◆が期限。<span class="k">▸</span> で手順が開きます。</td></tr>
+<tr><td>進行表</td><td>チーム（事務局・広報・デザイン・コーディネート・まち）とプロジェクト（こどもアート・会場設営・運営）ごとのスケジュール。1行が1タスク、◆が期限。<span class="k">▸</span> で手順が開き、そのタスクの前後のタスク（先に必要／これを待つ）に印が付きます。<br>上のボタンでチームを絞ると、そのチームが手順で関わるほかのチームのタスクも薄く並びます。<span class="k">＋デザイン</span> のような印は、手順で関わるほかのチームです。</td></tr>
 <tr><td>自分のタスク</td><td>自分が担当しているタスクの次の手順、ほかの人のタスクで自分が手伝う手順、担当を募集中のタスク。まずはここを見ます。</td></tr>
 <tr><td>相談</td><td>相談中のものと、決まったこと。</td></tr>
 <tr><td>予定</td><td>日程調整、カレンダー、これからの予定。</td></tr>
 <tr><td>アーティスト・会場</td><td>各組・各会場のカードと、準備の表（組×手順）。</td></tr>
 </tbody></table>
 <p>タスクの色は、手順と日付から自動で決まります。自分で色を選ぶことはありません。</p>
+<p>タスク名の横に <span class="k">前のタスク待ち</span> と出たら、先に必要なタスクが終わっていないのに、こちらの期限が近いという意味です。</p>
 <p class="legend"><span class="red"><span class="dot"></span>相談したい・期限すぎ・担当なし（期限が近い）</span>　<span class="yellow"><span class="dot"></span>待っている・期限が近い</span>　<span class="green"><span class="dot"></span>進めている</span>　<span class="pale"><span class="dot"></span>まだ・担当なし</span>　<span class="gray"><span class="dot"></span>終わった</span></p>
 
 <h2 id="do">よくやること</h2>
@@ -54,7 +55,10 @@ table.how{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
 <tr><td>タスクを引き受ける</td><td>自分のタスク →「担当を募集中のタスク」→ <span class="k">やります</span></td></tr>
 <tr><td>返事待ち・困っていることを知らせる</td><td>タスクの詳細 → <span class="k">待っている</span> か <span class="k">相談したい</span>（ひとこと添えられます）。「相談したい」は実行委員のチャットに知らせが届きます。</td></tr>
 <tr><td>タスクを足す（実行委員）</td><td>進行表 → <span class="k">＋ タスクを足す</span> → タスク名・チーム・最初の手順と期限 → <span class="k">足す</span>。そのまま詳細ページが開くので、続けて手順を足せます。</td></tr>
-<tr><td>手順を足す</td><td>タスク（またはアーティスト・会場）の詳細 → 手順の下の「手順を足す」に名前・担当・期限 → <span class="k">足す</span></td></tr>
+<tr><td>手順を足す</td><td>タスク（またはアーティスト・会場）の詳細 → 手順の下の「手順を足す」に名前・担当チーム・人（決まっていなければ「チームのだれか」）・期限 → <span class="k">足す</span></td></tr>
+<tr><td>期限・手順名を直す、手順を消す</td><td>タスクの詳細 → 手順の右の <span class="k">直す</span> → 名前・担当チーム・人・期限を直して <span class="k">保存</span>。いらない手順は <span class="k">この手順を消す</span></td></tr>
+<tr><td>タスクの前後を見る・つなぐ</td><td>タスクの詳細 →「先に必要なタスク」と「このタスクを待っているタスク」。実行委員は、先に必要なタスクを選んで <span class="k">足す</span>、いらなければ <span class="k">外す</span></td></tr>
+<tr><td>ほかの人に任せる</td><td>自分が担当のタスクの詳細 →「担当を外して、募集中にする」。自分のタスクの「担当を募集中のタスク」に並び、だれかが <span class="k">やります</span> で引き受けます</td></tr>
 <tr><td>メモを残す</td><td>詳細 →「メモ・経緯」に1行 → <span class="k">残す</span>。決まったことや、来年役立つことだけでかまいません。</td></tr>
 <tr><td>資料を置く</td><td>詳細 →「資料・ファイル」に名前とリンク（https://…）→ <span class="k">足す</span>。ファイルはGoogleドライブに置き、そのリンクを貼ります。</td></tr>
 <tr><td>予定を入れる</td><td>予定 → <span class="k">＋予定を入れる</span>。会議のあとは予定の詳細に議事録のリンクを置きます。</td></tr>
@@ -78,7 +82,8 @@ table.how{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
 <p>画面ではなく、元になるスプレッドシートで事務局がまとめて入れるものです。ふだん使う人は気にしなくてかまいません。</p>
 <table class="how"><thead><tr><th>入れるもの</th><th>どこで</th></tr></thead><tbody>
 <tr><td>メンバー（使う人）</td><td>メンバーのシートに1人1行：名前・メール・役目（実行委員／サポーター）・チーム。ここにいる人だけがログインできます。</td></tr>
-<tr><td>最初のタスク</td><td>タスクと手順のシートにまとめて入れる。そのあとは実行委員が画面の <span class="k">＋ タスクを足す</span> で足します。</td></tr>
+<tr><td>チーム</td><td>チームのシートに1行ずつ（チーム名・チーム／プロジェクト・並び順）。</td></tr>
+<tr><td>最初のタスク</td><td>タスクと手順のシートにまとめて入れる（手順には担当チームを入れる）。そのあとは実行委員が画面の <span class="k">＋ タスクを足す</span> で足します。</td></tr>
 <tr><td>アーティスト・会場</td><td>アーティスト・会場のシートに1組・1会場ずつ。</td></tr>
 <tr><td>準備の型（全組・全会場に共通の手順）</td><td>準備の型のシート。1行足すと、全組・全会場の準備の表に列が1つ増えます。</td></tr>
 <tr><td>チャットのスペース</td><td>Googleチャットで事務局がつくる（みんな・実行委員・チームごと・アーティストごと）。</td></tr>

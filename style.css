@@ -162,8 +162,8 @@ table.mx{border-collapse:collapse;font-size:13px;min-width:100%}
 .c>span:first-child{display:block;font-size:13px;color:var(--sub)}
 .file{padding:7px 0;border-top:1px solid var(--line)}.file:first-of-type{border-top:0}
 .file small{display:block;font-size:12px;color:var(--sub)}
-.addstep{display:grid;grid-template-columns:minmax(0,1fr) 140px 150px auto;gap:6px;margin-top:8px}
-@media(max-width:560px){.addstep{grid-template-columns:1fr 1fr}.addstep #s-title,.addstep .btn{grid-column:1/-1}}
+.addstep{display:grid;grid-template-columns:minmax(0,1fr) 130px 130px 150px auto;gap:6px;margin-top:8px}
+@media(max-width:560px){.addstep{grid-template-columns:1fr 1fr}.addstep #s-title,.addstep #s-date,.addstep .btn{grid-column:1/-1}}
 .pick{display:flex;flex-wrap:wrap;gap:6px}.pick label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;min-height:40px;font-size:14px;cursor:pointer}.pick input{width:18px;height:18px;accent-color:var(--sea)}
 @media(max-width:560px){.tabs button{padding:10px 5px;font-size:14px}.head .wrap{padding-left:10px;padding-right:10px}.head h1{font-size:16px}.badge{margin-left:2px}}
 @media(max-width:560px){.ans button{width:34px;height:36px}.poll th,.poll td{padding:6px 3px}.card{padding:12px 10px}}
@@ -206,3 +206,19 @@ table.mx{border-collapse:collapse;font-size:13px;min-width:100%}
 .dlg{border:0;border-radius:12px;padding:20px;max-width:min(420px,90vw);box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .dlg::backdrop{background:rgba(0,0,0,.35)}
 .dlg p{white-space:pre-line;margin:0 0 16px;line-height:1.6}
+/* チームの絞り込み・重なり・前後のタスク・手順を直す */
+.tfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.tchip{display:inline-block;font-size:11px;border-radius:999px;padding:0 7px;margin-left:4px;vertical-align:1px;border:1px solid var(--line);color:var(--sub);font-weight:400}
+.tag.wtag{background:#fbf1d6;color:#8a6200}
+.tag.reltag{background:var(--sea);color:#fff}
+.grp small{font-weight:400;color:var(--sub);margin-left:8px}
+.row.helping .rname,.row.helping .track{opacity:.55}
+.row.focus .rname{box-shadow:inset 4px 0 0 var(--sea)}
+.row.rel .rname{background:#e6eef3}
+.relnote{margin:0 0 8px}
+.step .edit{min-height:36px;padding:2px 10px;font-size:13px}
+.stepform{margin:6px 0;display:grid;gap:8px}
+.line3{display:grid;grid-template-columns:1fr 1fr 150px;gap:6px}
+@media(max-width:560px){.line3{grid-template-columns:1fr 1fr}.line3 input{grid-column:1/-1}}
+.btn.danger{color:var(--clay);border-color:#f0c9bd}
+.file.dep{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.file.dep small{flex:1}
